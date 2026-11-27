@@ -239,19 +239,6 @@ summary {
   color: var(--text);
 }
 
-.sha-box {
-  margin-top: 10px;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 10px 12px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 12px;
-  color: var(--muted);
-  overflow-x: auto;
-  direction: ltr;
-}
-
 .cards-3 {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
