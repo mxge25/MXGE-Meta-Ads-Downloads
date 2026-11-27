@@ -1,0 +1,472 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MXGE Meta Ads — مولّد QR المحلي للتوكن</title>
+  <style>
+    :root {
+      --bg: #090D12;
+      --surface: #121821;
+      --elevated: #17202C;
+      --border: #222D3D;
+      --accent: #38BDF8;
+      --ok: #34D399;
+      --err: #FB7185;
+      --text: #F1F5F9;
+      --muted: #94A3B8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
+      display: flex;
+      justify-content: center;
+      padding: 24px 16px;
+    }
+    .card {
+      width: 100%;
+      max-width: 560px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 24px;
+    }
+    .top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    h1 { font-size: 20px; margin: 0; }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--ok);
+      background: #0F2922;
+      border: 1px solid #1C4B3E;
+      border-radius: 999px;
+      padding: 5px 12px;
+      margin-bottom: 14px;
+    }
+    p { color: var(--muted); font-size: 14px; line-height: 1.6; margin: 0 0 16px; }
+    textarea {
+      width: 100%;
+      min-height: 108px;
+      background: var(--elevated);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 13px;
+      resize: vertical;
+      direction: ltr;
+    }
+    textarea:focus { outline: 2px solid var(--accent); border-color: var(--accent); }
+    .actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 14px;
+      flex-wrap: wrap;
+    }
+    button {
+      min-height: 44px;
+      padding: 10px 18px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      font-weight: 600;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .primary {
+      background: var(--accent);
+      color: #04101A;
+      border-color: var(--accent);
+      flex: 1;
+    }
+    .secondary {
+      background: var(--elevated);
+      color: var(--text);
+    }
+    .qr-wrap {
+      margin-top: 20px;
+      padding: 20px;
+      background: #FFFFFF;
+      border-radius: 16px;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+    .qr-wrap.visible { display: flex; }
+    canvas { max-width: 100%; height: auto; image-rendering: pixelated; }
+    .qr-note { color: #090D12; font-size: 12px; font-weight: 600; text-align: center; }
+    .err { color: var(--err); font-size: 13px; margin-top: 10px; display: none; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="top">
+      <h1 id="title">MXGE Meta Ads — مولّد QR المحلي</h1>
+      <button type="button" class="secondary" id="langBtn">English</button>
+    </div>
+    <div class="badge" id="privacyBadge">● 100% داخل المتصفح — التوكن لا يُرسل لأي سيرفر</div>
+    <p id="desc">ألصق System User Token (بصلاحية ads_read) لتوليد QR Code فوري، ثم امسحه بكاميرا تطبيق MXGE Widget على الهاتف.</p>
+
+    <textarea id="tokenInput" placeholder="EAAG..."></textarea>
+
+    <div class="actions">
+      <button type="button" class="primary" id="genBtn">توليد QR Code</button>
+      <button type="button" class="secondary" id="clearBtn">مسح</button>
+    </div>
+    <div class="err" id="errBox"></div>
+
+    <div class="qr-wrap" id="qrWrap">
+      <canvas id="qrCanvas" width="320" height="320"></canvas>
+      <div class="qr-note" id="qrNote">امسح الكود من تطبيق MXGE Widget ثم اضغط "مسح" لإخفاء التوكن.</div>
+    </div>
+  </main>
+
+  <script>
+  // Pure offline QR Code (Byte mode, EC Level L, Versions 1..17) — zero CDN, zero network calls.
+  (function () {
+    const EXP = new Uint8Array(512);
+    const LOG = new Uint8Array(256);
+    let x = 1;
+    for (let i = 0; i < 255; i++) {
+      EXP[i] = x;
+      LOG[x] = i;
+      x <<= 1;
+      if (x & 0x100) x ^= 0x11d;
+    }
+    for (let i = 255; i < 512; i++) EXP[i] = EXP[i - 255];
+
+    function gfMul(a, b) {
+      return (a === 0 || b === 0) ? 0 : EXP[LOG[a] + LOG[b]];
+    }
+
+    function rsGenPoly(deg) {
+      let p = [1];
+      for (let i = 0; i < deg; i++) {
+        const next = new Array(p.length + 1).fill(0);
+        const factor = EXP[i];
+        for (let j = 0; j < p.length; j++) {
+          next[j] ^= p[j];
+          next[j + 1] ^= gfMul(p[j], factor);
+        }
+        p = next;
+      }
+      return p;
+    }
+
+    function rsRemainder(data, ecLen) {
+      const gen = rsGenPoly(ecLen);
+      const res = data.slice();
+      for (let i = 0; i < ecLen; i++) res.push(0);
+      for (let i = 0; i < data.length; i++) {
+        const coef = res[i];
+        if (coef !== 0) {
+          for (let j = 0; j < gen.length; j++) {
+            res[i + j] ^= gfMul(gen[j], coef);
+          }
+        }
+      }
+      return res.slice(data.length);
+    }
+
+    // [version, totalDataBytes, ecBytesPerBlock, blocksGroup1, dataPerBlock1, blocksGroup2, dataPerBlock2, alignPositions]
+    const VERSIONS = [
+      null,
+      [1, 19, 7, 1, 19, 0, 0, []],
+      [2, 34, 10, 1, 34, 0, 0, [6, 18]],
+      [3, 55, 15, 1, 55, 0, 0, [6, 22]],
+      [4, 80, 20, 1, 80, 0, 0, [6, 26]],
+      [5, 108, 26, 1, 108, 0, 0, [6, 30]],
+      [6, 136, 18, 2, 68, 0, 0, [6, 34]],
+      [7, 156, 20, 2, 78, 0, 0, [6, 22, 38]],
+      [8, 194, 24, 2, 97, 0, 0, [6, 24, 42]],
+      [9, 232, 30, 2, 116, 0, 0, [6, 26, 46]],
+      [10, 274, 18, 2, 68, 2, 69, [6, 28, 50]],
+      [11, 324, 20, 4, 81, 0, 0, [6, 30, 54]],
+      [12, 370, 24, 2, 92, 2, 93, [6, 32, 58]],
+      [13, 428, 26, 4, 107, 0, 0, [6, 34, 62]],
+      [14, 461, 30, 3, 115, 1, 116, [6, 26, 46, 66]],
+      [15, 523, 22, 5, 87, 1, 88, [6, 26, 48, 70]],
+      [16, 589, 24, 5, 98, 1, 99, [6, 26, 50, 74]],
+      [17, 647, 28, 1, 107, 5, 108, [6, 30, 54, 78]],
+    ];
+
+    function encodeQR(text) {
+      const bytes = new TextEncoder().encode(text);
+      let spec = null;
+      for (let v = 1; v < VERSIONS.length; v++) {
+        const lenBits = v < 10 ? 8 : 16;
+        const capBits = VERSIONS[v][1] * 8;
+        if (4 + lenBits + bytes.length * 8 <= capBits) {
+          spec = VERSIONS[v];
+          break;
+        }
+      }
+      if (!spec) throw new Error('Token too long (max ~640 bytes).');
+
+      const [ver, totalData, ecPerBlock, g1Count, g1Len, g2Count, g2Len, align] = spec;
+      const bits = [];
+      const pushBits = (val, n) => {
+        for (let i = n - 1; i >= 0; i--) bits.push((val >> i) & 1);
+      };
+
+      pushBits(0b0100, 4); // Byte mode
+      pushBits(bytes.length, ver < 10 ? 8 : 16);
+      for (const b of bytes) pushBits(b, 8);
+      const maxBits = totalData * 8;
+      for (let i = 0; i < 4 && bits.length < maxBits; i++) bits.push(0);
+      while (bits.length % 8 !== 0) bits.push(0);
+
+      const dataBytes = [];
+      for (let i = 0; i < bits.length; i += 8) {
+        let v = 0;
+        for (let b = 0; b < 8; b++) v = (v << 1) | bits[i + b];
+        dataBytes.push(v);
+      }
+      const pad = [0xec, 0x11];
+      let pi = 0;
+      while (dataBytes.length < totalData) {
+        dataBytes.push(pad[pi++ % 2]);
+      }
+
+      const dataBlocks = [];
+      const ecBlocks = [];
+      let offset = 0;
+      for (let i = 0; i < g1Count; i++) {
+        const blk = dataBytes.slice(offset, offset + g1Len);
+        offset += g1Len;
+        dataBlocks.push(blk);
+        ecBlocks.push(rsRemainder(blk, ecPerBlock));
+      }
+      for (let i = 0; i < g2Count; i++) {
+        const blk = dataBytes.slice(offset, offset + g2Len);
+        offset += g2Len;
+        dataBlocks.push(blk);
+        ecBlocks.push(rsRemainder(blk, ecPerBlock));
+      }
+
+      const interleaved = [];
+      const maxDataLen = Math.max(g1Len, g2Len);
+      for (let i = 0; i < maxDataLen; i++) {
+        for (const blk of dataBlocks) if (i < blk.length) interleaved.push(blk[i]);
+      }
+      for (let i = 0; i < ecPerBlock; i++) {
+        for (const ec of ecBlocks) interleaved.push(ec[i]);
+      }
+
+      const size = ver * 4 + 17;
+      const grid = Array.from({ length: size }, () => new Int8Array(size).fill(-1));
+      const reserved = Array.from({ length: size }, () => new Uint8Array(size));
+
+      function setMod(r, c, val, lock = true) {
+        grid[r][c] = val ? 1 : 0;
+        if (lock) reserved[r][c] = 1;
+      }
+
+      function placeFinder(r0, c0) {
+        for (let r = -1; r <= 7; r++) {
+          for (let c = -1; c <= 7; c++) {
+            const rr = r0 + r, cc = c0 + c;
+            if (rr < 0 || cc < 0 || rr >= size || cc >= size) continue;
+            const on = (r >= 0 && r <= 6 && c >= 0 && c <= 6) &&
+              (r === 0 || r === 6 || c === 0 || c === 6 || (r >= 2 && r <= 4 && c >= 2 && c <= 4));
+            setMod(rr, cc, on ? 1 : 0);
+          }
+        }
+      }
+
+      placeFinder(0, 0);
+      placeFinder(0, size - 7);
+      placeFinder(size - 7, 0);
+
+      for (let i = 8; i < size - 8; i++) {
+        setMod(6, i, i % 2 === 0 ? 1 : 0);
+        setMod(i, 6, i % 2 === 0 ? 1 : 0);
+      }
+      setMod(size - 8, 8, 1);
+
+      for (const r of align) {
+        for (const c of align) {
+          if (reserved[r][c]) continue;
+          for (let dr = -2; dr <= 2; dr++) {
+            for (let dc = -2; dc <= 2; dc++) {
+              const on = Math.abs(dr) === 2 || Math.abs(dc) === 2 || (dr === 0 && dc === 0);
+              setMod(r + dr, c + dc, on ? 1 : 0);
+            }
+          }
+        }
+      }
+
+      // Reserve format & version areas
+      for (let i = 0; i < 9; i++) {
+        if (!reserved[8][i]) reserved[8][i] = 1;
+        if (!reserved[i][8]) reserved[i][8] = 1;
+      }
+      for (let i = size - 8; i < size; i++) {
+        reserved[8][i] = 1;
+        reserved[i][8] = 1;
+      }
+      if (ver >= 7) {
+        for (let r = 0; r < 6; r++) {
+          for (let c = 0; c < 3; c++) {
+            reserved[r][size - 11 + c] = 1;
+            reserved[size - 11 + c][r] = 1;
+          }
+        }
+      }
+
+      const bitStream = [];
+      for (const byte of interleaved) {
+        for (let b = 7; b >= 0; b--) bitStream.push((byte >> b) & 1);
+      }
+
+      let bi = 0;
+      let up = true;
+      for (let col = size - 1; col > 0; col -= 2) {
+        if (col === 6) col--;
+        for (let rowIdx = 0; rowIdx < size; rowIdx++) {
+          const r = up ? (size - 1 - rowIdx) : rowIdx;
+          for (let dc = 0; dc < 2; dc++) {
+            const c = col - dc;
+            if (!reserved[r][c]) {
+              const bit = bi < bitStream.length ? bitStream[bi++] : 0;
+              const masked = ((r + c) % 2 === 0) ? (bit ^ 1) : bit; // Mask 0
+              grid[r][c] = masked;
+            }
+          }
+        }
+        up = !up;
+      }
+
+      // Format info for EC Level L (01) + Mask 0 (000) -> 15-bit BCH + mask 0x5412 = 0x77C4
+      const fmt = 0x77C4;
+      for (let i = 0; i < 15; i++) {
+        const bit = (fmt >> (14 - i)) & 1;
+        if (i < 6) grid[8][i] = bit;
+        else if (i === 6) grid[8][7] = bit;
+        else if (i === 7) grid[8][8] = bit;
+        else if (i === 8) grid[7][8] = bit;
+        else grid[14 - i][8] = bit;
+
+        if (i < 8) grid[size - 1 - i][8] = bit;
+        else grid[8][size - 15 + i] = bit;
+      }
+
+      if (ver >= 7) {
+        let vInfo = ver << 12;
+        let rem = vInfo;
+        for (let i = 17; i >= 12; i--) {
+          if ((rem >> i) & 1) rem ^= (0x1f25 << (i - 12));
+        }
+        vInfo |= rem;
+        for (let i = 0; i < 18; i++) {
+          const bit = (vInfo >> i) & 1;
+          const a = Math.floor(i / 3), b = i % 3;
+          grid[a][size - 11 + b] = bit;
+          grid[size - 11 + b][a] = bit;
+        }
+      }
+      return grid;
+    }
+
+    const tokenInput = document.getElementById('tokenInput');
+    const genBtn = document.getElementById('genBtn');
+    const clearBtn = document.getElementById('clearBtn');
+    const qrWrap = document.getElementById('qrWrap');
+    const qrCanvas = document.getElementById('qrCanvas');
+    const errBox = document.getElementById('errBox');
+    const langBtn = document.getElementById('langBtn');
+
+    let isArabic = true;
+    const copy = {
+      ar: {
+        title: 'MXGE Meta Ads — مولّد QR المحلي',
+        lang: 'English',
+        badge: '● 100% داخل المتصفح — التوكن لا يُرسل لأي سيرفر',
+        desc: 'ألصق System User Token (بصلاحية ads_read) لتوليد QR Code فوري، ثم امسحه بكاميرا تطبيق MXGE Meta Ads على الهاتف.',
+        gen: 'توليد QR Code',
+        clear: 'مسح',
+        note: 'امسح الكود من تطبيق MXGE Meta Ads ثم اضغط "مسح" لإخفاء التوكن.',
+        empty: 'ألصق التوكن أولًا.',
+      },
+      en: {
+        title: 'MXGE Meta Ads — Local Token QR Helper',
+        lang: 'العربية',
+        badge: '● 100% Client-Side — Token never leaves your browser',
+        desc: 'Paste your read-only System User Token (ads_read) to generate an instant QR code, then scan it inside MXGE Meta Ads.',
+        gen: 'Generate QR Code',
+        clear: 'Clear',
+        note: 'Scan with MXGE Meta Ads, then press Clear to wipe the token from screen.',
+        empty: 'Paste a token first.',
+      }
+    };
+
+    langBtn.addEventListener('click', () => {
+      isArabic = !isArabic;
+      const c = isArabic ? copy.ar : copy.en;
+      document.documentElement.lang = isArabic ? 'ar' : 'en';
+      document.documentElement.dir = isArabic ? 'rtl' : 'ltr';
+      document.getElementById('title').textContent = c.title;
+      langBtn.textContent = c.lang;
+      document.getElementById('privacyBadge').textContent = c.badge;
+      document.getElementById('desc').textContent = c.desc;
+      genBtn.textContent = c.gen;
+      clearBtn.textContent = c.clear;
+      document.getElementById('qrNote').textContent = c.note;
+    });
+
+    genBtn.addEventListener('click', () => {
+      errBox.style.display = 'none';
+      const val = tokenInput.value.trim();
+      if (!val) {
+        errBox.textContent = (isArabic ? copy.ar : copy.en).empty;
+        errBox.style.display = 'block';
+        return;
+      }
+      try {
+        const grid = encodeQR('mxge-token:' + val);
+        const quiet = 4;
+        const modules = grid.length + quiet * 2;
+        const scale = Math.max(4, Math.floor(320 / modules));
+        const px = modules * scale;
+        qrCanvas.width = px;
+        qrCanvas.height = px;
+        const ctx = qrCanvas.getContext('2d');
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, px, px);
+        ctx.fillStyle = '#090D12';
+        for (let r = 0; r < grid.length; r++) {
+          for (let c = 0; c < grid.length; c++) {
+            if (grid[r][c] === 1) {
+              ctx.fillRect((c + quiet) * scale, (r + quiet) * scale, scale, scale);
+            }
+          }
+        }
+        qrWrap.classList.add('visible');
+      } catch (e) {
+        errBox.textContent = e.message;
+        errBox.style.display = 'block';
+      }
+    });
+
+    clearBtn.addEventListener('click', () => {
+      tokenInput.value = '';
+      qrWrap.classList.remove('visible');
+      errBox.style.display = 'none';
+    });
+  })();
+  </script>
+</body>
+</html>

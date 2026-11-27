@@ -1,0 +1,26 @@
+{
+  "app": "MXGE Meta Ads",
+  "applicationId": "io.github.mxge25.widget",
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "releaseTag": "v1.0.0",
+  "downloadUrl": "https://mxge25.github.io/MXGE-Meta-Ads-Downloads/",
+  "notes": "First signed production release of MXGE Meta Ads: BYOT Meta Ads Insights widget, QR Code onboarding, 60s cooldown guard, and WorkManager sync.",
+  "certificateSha256": "19c2dfa2a7573c238bc400ea619684cb5a137f19d2d4965661e83fd8f8ab2a39",
+  "artifacts": [
+    {
+      "abi": "arm64-v8a",
+      "file": "MXGE-Meta-Ads-1.0.0-arm64-v8a.apk",
+      "bytes": 28206807,
+      "sha256": "c4dd6d48bfe8a1c74925ed2cec05cbe09877f7285c066a139d86620e8b1a3026",
+      "url": "https://github.com/mxge25/MXGE-Meta-Ads-Downloads/releases/download/v1.0.0/MXGE-Meta-Ads-1.0.0-arm64-v8a.apk"
+    },
+    {
+      "abi": "armeabi-v7a",
+      "file": "MXGE-Meta-Ads-1.0.0-armeabi-v7a.apk",
+      "bytes": 24078053,
+      "sha256": "8b98dbc0b642aeeb9a770a2165cbcc16a93038742802a4eae1eb8d58fc5bb263",
+      "url": "https://github.com/mxge25/MXGE-Meta-Ads-Downloads/releases/download/v1.0.0/MXGE-Meta-Ads-1.0.0-armeabi-v7a.apk"
+    }
+  ]
+}
